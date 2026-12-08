@@ -1,0 +1,571 @@
+.krest-timings-toggle {
+    display: block;
+    box-sizing: border-box;
+    width: 250px;
+    margin: -0.5em 0 0.6em;
+    padding: 0 1em;
+    pointer-events: auto;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(8px);
+    border: 0;
+    border-radius: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+    font: bold 0.75em/2.2em montserrat, Times, "Times New Roman", serif;
+    transition: background-color 0.2s ease;
+    cursor: pointer;
+    &:enabled:hover, &[aria-expanded="true"] {
+        background-color: var(--main-color);
+    }
+    &:focus-visible {
+        outline: 2px solid #fff;
+    }
+}
+
+.krest-timings-ui {
+    --surface: rgba(17, 17, 17, 0.92);
+    --line: rgba(255, 255, 255, 0.12);
+    --muted: #ccc;
+    [hidden], &[hidden] {
+        display: none;
+    }
+    button {
+        color: inherit;
+        font: inherit;
+        background: rgba(0, 0, 0, 0.45);
+        border: 1px solid var(--line);
+        border-radius: 0;
+        padding: 0.3em 0.65em;
+        letter-spacing: inherit;
+        cursor: pointer;
+    }
+    button:enabled:hover {
+        background: rgba(255, 255, 255, 0.14);
+    }
+    button[aria-pressed="true"] {
+        background: var(--main-color);
+        color: #fff;
+        border-color: var(--main-color);
+    }
+    button:disabled {
+        opacity: 0.45;
+        cursor: default;
+    }
+    :focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+    }
+    h3, p {
+        margin: 0;
+    }
+    h3 {
+        font-size: 1rem;
+    }
+    [data-id="message"]:not([hidden]) {
+        padding: 0.75rem;
+        border-bottom: 1px solid var(--line);
+        button {
+            display: block;
+            margin-top: 0.5rem;
+        }
+    }
+    [data-id="results"] {
+        overflow: auto;
+    }
+}
+
+.krest-timings-panel, .krest-timings-comparison, .krest-timings-banner, .krest-timings-tooltip {
+    position: fixed;
+    z-index: 5;
+    box-sizing: border-box;
+    color: #fff;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 0;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    text-align: left;
+    letter-spacing: 0.05em;
+}
+
+.krest-timings-panel, .krest-timings-comparison {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.krest-timings-panel {
+    right: 64px;
+    top: max(8rem, 20dvh);
+    max-height: calc(100dvh - max(8rem, 20dvh) - 4rem);
+    width: max-content;
+    min-width: 25rem;
+    max-width: calc(100% - max(64px, 2% + 56px) - 1rem);
+    > :not(.krest-timings-settings) {
+        contain: inline-size;
+    }
+}
+
+.krest-timings-settings, .krest-timings-player {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.35rem 0.45rem;
+}
+
+.krest-timings-settings {
+    white-space: nowrap;
+    font-size: 0.76rem;
+    [data-id="coverage"] {
+        flex: 1 1 auto;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        small {
+            color: var(--muted);
+            font-size: 10px;
+            font-variant-numeric: tabular-nums;
+        }
+    }
+}
+
+.krest-timings-ui [data-id="pace"], .krest-timings-ui [data-id="speed"] {
+    display: inline-flex;
+    button + button {
+        border-left: 0;
+    }
+}
+
+.krest-timings-ui, .krest-timings-pane {
+    [data-team="1"] {
+        --team: #38bdf8;
+    }
+    [data-team="2"] {
+        --team: #f97316;
+    }
+}
+
+.krest-timings-rosters {
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-top: 1px solid var(--line);
+}
+
+.krest-timings-team {
+    padding: 0.65rem 0.75rem;
+    h3 {
+        color: var(--team);
+        padding-bottom: 0.35rem;
+        border-bottom: 1px solid var(--team);
+    }
+}
+
+.krest-timings-vehicle {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.35rem;
+    box-sizing: border-box;
+    min-height: 32px;
+    padding: 2px 0;
+    border-bottom: 1px solid var(--line);
+    strong {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+.krest-timings-count {
+    font-size: 10px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.krest-timings-actions {
+    display: flex;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    button {
+        padding: 0.15em 0.45em;
+        white-space: nowrap;
+    }
+}
+
+.krest-timings-tabs {
+    display: none;
+}
+
+.krest-timings-banner, .krest-timings-tooltip {
+    width: max-content;
+    max-width: calc(100vw - 1rem);
+    padding: 0.55rem 0.7rem;
+}
+
+.krest-timings-banner {
+    bottom: max(2rem, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    button {
+        margin-left: 0.6rem;
+    }
+}
+
+.krest-timings-tooltip {
+    z-index: 6;
+    pointer-events: none;
+}
+
+#map.krest-timings-placing {
+    cursor: crosshair;
+    .leaflet-marker-pane, .leaflet-overlay-pane,
+    .leaflet-marker-pane *, .leaflet-overlay-pane *, .krest-timings-pane * {
+        pointer-events: none !important;
+    }
+    .kpPopup {
+        visibility: hidden;
+    }
+}
+
+.leaflet-pane.krest-timings-pane {
+    z-index: 660;
+    pointer-events: none;
+}
+
+.leaflet-pane.krest-timings-routes {
+    z-index: 659;
+}
+
+.krest-timings-marker {
+    pointer-events: none;
+    &[hidden] {
+        display: none;
+    }
+}
+
+.krest-timings-marker > span {
+    display: flex;
+    position: absolute;
+    width: max-content;
+    align-items: center;
+    gap: 4px;
+    translate: -50% -50%;
+    color: var(--team);
+    font-weight: 600;
+    font-family: montserrat, Times, "Times New Roman", serif;
+    font-size: 11px;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+}
+
+.krest-timings-cluster, .krest-timings-variant, .krest-timings-marker .krest-timings-time {
+    background: rgba(17, 17, 17, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 0;
+    padding: 1px 4px;
+}
+
+.krest-timings-faction {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    color: var(--team);
+    white-space: nowrap;
+    font-size: 0.9em;
+    font-weight: 700;
+    img {
+        width: 1.45em;
+        height: 1em;
+        object-fit: contain;
+    }
+}
+
+.krest-timings-time {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.krest-timings-vehicle-icon {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+}
+
+.krest-timings-pane {
+    .krest-timings-start-handle {
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        justify-content: center;
+        translate: none;
+        &:hover > .krest-timings-start {
+            scale: 1.06;
+            box-shadow: 0 0 5px var(--route);
+        }
+    }
+    .krest-timings-start {
+        display: grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        box-sizing: border-box;
+        border: 2px solid var(--route, var(--team));
+        border-radius: 0;
+        background: #171717;
+        color: #fff;
+        font-size: 15px;
+        font-weight: 700;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+    }
+    .krest-timings-token, .krest-timings-finish, .krest-timings-mover {
+        width: 28px;
+        height: 28px;
+        box-sizing: border-box;
+        justify-content: center;
+        background: color-mix(in srgb, var(--team) 50%, #111);
+        border: 2px solid var(--route, var(--team));
+        border-radius: 0;
+    }
+    .krest-timings-finish {
+        &[aria-pressed="true"] {
+            outline: 1px solid #fff;
+            outline-offset: 1px;
+        }
+    }
+    .krest-timings-time {
+        color: #fff;
+        font-size: 10px;
+        line-height: 1.25;
+    }
+    .krest-timings-finish > .krest-timings-time, .is-live {
+        position: absolute;
+        left: 50%;
+        top: calc(100% + 2px);
+        translate: -50% 0;
+        border-color: var(--route, var(--team));
+    }
+    .krest-timings-variant {
+        padding: 0;
+        border: 0;
+        translate: -50% calc(-100% - 4px);
+        background: transparent;
+    }
+    .is-interactive {
+        pointer-events: auto;
+        cursor: pointer;
+    }
+    .is-draggable {
+        pointer-events: auto;
+        cursor: grab;
+        touch-action: none;
+        &.is-dragging {
+            cursor: grabbing;
+        }
+    }
+    .is-editing > .krest-timings-time:not(.is-live) {
+        display: none;
+    }
+    :focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+    }
+}
+
+.krest-timings-ring {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 3px solid var(--team);
+    border-radius: 100%;
+    animation: krest-timings-pulse 1.4s ease-out infinite;
+}
+
+@keyframes krest-timings-pulse {
+    to {
+        opacity: 0.35;
+        scale: 1.25;
+    }
+}
+
+.krest-timings-pane {
+    .krest-timings-mover, .krest-timings-variant[hidden] {
+        display: none;
+    }
+    &.is-playback {
+        .krest-timings-mover {
+            display: flex;
+        }
+        .krest-timings-finish {
+            width: 10px;
+            height: 10px;
+            background: #111;
+            .krest-timings-vehicle-icon {
+                display: none;
+            }
+            .krest-timings-time {
+                top: 19px;
+            }
+        }
+    }
+    .krest-timings-flow {
+        stroke-dasharray: 9 7;
+        stroke-opacity: 0.65;
+    }
+}
+
+.krest-timings-comparison {
+    left: 1rem;
+    bottom: 1rem;
+    width: min(27rem, calc(100vw - 2rem));
+    max-height: 42dvh;
+    font-variant-numeric: tabular-nums;
+}
+
+.krest-timings-result {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.15rem 0.35rem;
+    font-size: 0.78rem;
+    border-bottom: 1px solid var(--line);
+    .krest-timings-route {
+        flex: 1;
+        min-width: 0;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto 4.25em;
+        align-items: center;
+        gap: 0.45rem;
+        text-align: left;
+        background: transparent;
+        border: 1px solid transparent;
+        &::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            background: var(--route);
+            border-radius: 0;
+        }
+        &[aria-pressed="true"] {
+            color: inherit;
+            background: rgba(255, 255, 255, 0.12);
+            border-color: var(--route);
+        }
+    }
+    strong {
+        overflow-wrap: anywhere;
+    }
+    small {
+        display: block;
+        font-weight: normal;
+    }
+    .krest-timings-difference {
+        color: var(--muted);
+        font-size: 0.9em;
+        text-align: right;
+    }
+}
+
+.krest-timings-player {
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+    font-size: 0.75rem;
+    output {
+        white-space: nowrap;
+    }
+}
+
+.krest-timings-seek {
+    flex: 1;
+    min-width: 1rem;
+    position: relative;
+    input {
+        display: block;
+        accent-color: var(--main-color);
+        border: 0;
+        height: 24px;
+    }
+    [data-id="progress"] {
+        display: none;
+    }
+    &.is-playing {
+        background: linear-gradient(#666, #666) center / 100% 4px no-repeat;
+        input {
+            opacity: 0;
+        }
+        &:focus-within {
+            outline: 2px solid #fff;
+        }
+        [data-id="progress"] {
+            display: block;
+            position: absolute;
+            inset: calc(50% - 2px) 0;
+            background: var(--main-color);
+            transform-origin: left;
+            pointer-events: none;
+        }
+    }
+}
+
+.krest-timings-picking {
+    .krest-timings-panel, .krest-timings-comparison {
+        display: none;
+    }
+}
+
+@media (width >= 48em) and (height >= 40em) {
+    .krest-timings-panel {
+        right: max(64px, calc(2% + 56px));
+    }
+}
+
+@media (width < 48em) {
+    div.krest-timings-ui:not([hidden]) {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 5;
+        display: flex;
+        flex-direction: column;
+        max-height: 64dvh;
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+    .krest-timings-panel, .krest-timings-comparison {
+        position: static;
+        width: 100%;
+        max-height: 55dvh;
+        min-height: 0;
+    }
+    .krest-timings-panel {
+        min-width: 0;
+        max-width: 100%;
+    }
+    .krest-timings-settings {
+        flex-wrap: wrap;
+        white-space: normal;
+        [data-id="coverage"] small {
+            white-space: nowrap;
+        }
+    }
+    .krest-timings-comparison {
+        flex-shrink: 0;
+        max-height: 26dvh;
+    }
+    .krest-timings-tabs {
+        display: flex;
+        gap: 0.4rem;
+        padding: 0.35rem 0.75rem;
+    }
+    .krest-timings-panel[data-team="1"] section[data-team="2"],
+    .krest-timings-panel[data-team="2"] section[data-team="1"],
+    .krest-timings-team h3 {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .krest-timings-ring {
+        animation: none;
+    }
+}

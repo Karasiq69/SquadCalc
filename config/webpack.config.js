@@ -1,5 +1,6 @@
 import Dotenv from 'dotenv-webpack';
 import path from 'path';
+import express from 'express';
 import webpack from 'webpack';
 import CopyWebpackPlugin from 'copy-webpack-plugin';
 import CssMinimizerPlugin from 'css-minimizer-webpack-plugin';
@@ -22,6 +23,8 @@ export default async (env) => {
     const DEV_SERVER_AUTO_OPEN = (process.env.DEV_SERVER_AUTO_OPEN || "true").toLowerCase() === "true";
     const SEARCH_ENGINES = (process.env.SEARCH_ENGINES || "false").toLowerCase() === "true";
     const SMO_WEBSOCKET = (process.env.SMO_WEBSOCKET || "false").toLowerCase() === "true";
+
+    const timingsDir = process.env.TIMINGS_LOCAL_DIR;
 
     // Run checks on .env file
     preChecks(dotenv, env, DEV_SERVER_AUTO_OPEN, SEARCH_ENGINES, SMO_WEBSOCKET);
@@ -67,8 +70,23 @@ export default async (env) => {
                 directory: path.join(__dirname, '../public'),
                 publicPath: '/',
             },
-            client: { webSocketURL: 'ws://0.0.0.0:80/ws' },
-            proxy: [{
+            client: { webSocketURL: 'ws://0.0.0.0:80/ws', overlay: { warnings: false, errors: true } },
+            setupMiddlewares(middlewares) {
+                if (timingsDir) {
+                    middlewares.unshift({
+                        name: "krest-timings",
+                        path: "/krest-timings",
+                        middleware: express.static(path.resolve(timingsDir), { fallthrough: false, index: false }),
+                    });
+                }
+                return middlewares;
+            },
+            proxy: [...(timingsDir ? [] : [{
+                context: ["/krest-timings"],
+                target: "https://s3.twcstorage.ru",
+                pathRewrite: { "^/krest-timings": "/s3krestgg/timings" },
+                changeOrigin: true,
+            }]), {
                 context: ["/krest-api"],
                 target: "https://endback.krest.gg",
                 pathRewrite: { "^/krest-api": "/api" },

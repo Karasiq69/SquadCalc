@@ -10,6 +10,7 @@ import { checkApiHealth, fetchLayersByMap, fetchLayerByName } from "./squadCalcA
 import { initWebSocket } from "./smcConnector.js";
 import { LatLng } from "leaflet";
 import SquadServersBrowser from "./squadServersBrowser.js";
+import { initKrestTimings } from "./krestTimings/index.js";
 import { openKrestServer } from "./krestServers.js";
 import SquadSession from "./squadSession.js";
 import SquadFiringSolution from "./squadFiringSolution.js";
@@ -92,6 +93,7 @@ export default class SquadCalc {
         this.loadMinimap();
         this.loadWeapons();
         this.loadUI();
+        initKrestTimings(this);
         this.loadTheme();
         checkApiHealth();
         initWebSocket();
