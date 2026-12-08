@@ -61,22 +61,73 @@
     h3 {
         font-size: 1rem;
     }
-    [data-id="message"]:not([hidden]) {
-        padding: 0.75rem;
-        border-bottom: 1px solid var(--line);
-        button {
-            display: block;
-            margin-top: 0.5rem;
+    .krest-timings-notice:not([hidden]) {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.65rem;
+        padding: 0.65rem 0.75rem;
+        border-top: 1px solid var(--line);
+        border-left: 3px solid var(--muted);
+        background: rgba(255, 255, 255, 0.03);
+        &[data-tone="info"] {
+            border-left-color: #38bdf8;
         }
+        &[data-tone="warn"] {
+            border-left-color: #f59e0b;
+        }
+        &[data-tone="error"] {
+            border-left-color: var(--main-color);
+        }
+        button {
+            flex: 0 0 auto;
+            align-self: center;
+            white-space: nowrap;
+        }
+    }
+    .krest-timings-notice-body {
+        display: flex;
+        flex-direction: column;
+        gap: 0.15rem;
+        min-width: 0;
+        strong {
+            font-size: 0.8rem;
+            color: #fff;
+        }
+        span {
+            font-size: 0.72rem;
+            color: var(--muted);
+            line-height: 1.35;
+        }
+    }
+    .krest-timings-hint:not([hidden]) {
+        padding: 0.45rem 0.75rem;
+        border-top: 1px solid var(--line);
+        font-size: 0.72rem;
+        color: var(--muted);
     }
     [data-id="results"] {
         overflow: auto;
     }
 }
 
-.krest-timings-panel, .krest-timings-comparison, .krest-timings-banner, .krest-timings-tooltip {
+.krest-timings-dock {
     position: fixed;
+    left: 1rem;
+    bottom: 1rem;
     z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    width: min(29rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    pointer-events: none;
+    > * {
+        pointer-events: auto;
+    }
+}
+
+.krest-timings-panel, .krest-timings-comparison, .krest-timings-banner, .krest-timings-tooltip {
     box-sizing: border-box;
     color: #fff;
     backdrop-filter: blur(10px);
@@ -90,19 +141,22 @@
     letter-spacing: 0.05em;
 }
 
+.krest-timings-banner, .krest-timings-tooltip {
+    position: fixed;
+    z-index: 5;
+}
+
 .krest-timings-panel, .krest-timings-comparison {
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    min-height: 0;
 }
 
 .krest-timings-panel {
-    right: 64px;
-    top: max(8rem, 20dvh);
-    max-height: calc(100dvh - max(8rem, 20dvh) - 4rem);
-    width: max-content;
-    min-width: 25rem;
-    max-width: calc(100% - max(64px, 2% + 56px) - 1rem);
+    flex: 0 1 auto;
+    width: 100%;
+    border-top: 2px solid var(--main-color);
     > :not(.krest-timings-settings) {
         contain: inline-size;
     }
@@ -119,9 +173,16 @@
     white-space: nowrap;
     font-size: 0.76rem;
     [data-id="coverage"] {
+        display: flex;
+        flex-direction: column;
         flex: 1 1 auto;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        min-width: 0;
+        line-height: 1.15;
+        > span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-weight: 600;
+        }
         small {
             color: var(--muted);
             font-size: 10px;
@@ -417,10 +478,11 @@
 }
 
 .krest-timings-comparison {
-    left: 1rem;
-    bottom: 1rem;
-    width: min(27rem, calc(100vw - 2rem));
+    flex: 0 0 auto;
+    width: 100%;
     max-height: 42dvh;
+    background: rgba(24, 24, 28, 0.88);
+    border-color: rgba(255, 255, 255, 0.16);
     font-variant-numeric: tabular-nums;
 }
 
@@ -441,17 +503,24 @@
         text-align: left;
         background: transparent;
         border: 1px solid transparent;
-        &::before {
-            content: "";
-            width: 7px;
-            height: 7px;
-            background: var(--route);
-            border-radius: 0;
-        }
         &[aria-pressed="true"] {
             color: inherit;
             background: rgba(255, 255, 255, 0.12);
             border-color: var(--route);
+        }
+    }
+    .krest-timings-route-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        box-sizing: border-box;
+        background: color-mix(in srgb, var(--route) 38%, #111);
+        border: 1.5px solid var(--route);
+        .krest-timings-vehicle-icon {
+            width: 18px;
+            height: 18px;
         }
     }
     strong {
@@ -469,11 +538,14 @@
 }
 
 .krest-timings-player {
-    border-top: 1px solid var(--line);
+    padding: 0.45rem 0.55rem;
+    background: rgba(8, 8, 10, 0.96);
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
     border-bottom: 0;
     font-size: 0.75rem;
     output {
         white-space: nowrap;
+        color: var(--muted);
     }
 }
 
@@ -510,36 +582,21 @@
 }
 
 .krest-timings-picking {
-    .krest-timings-panel, .krest-timings-comparison {
+    .krest-timings-dock {
         display: none;
     }
 }
 
-@media (width >= 48em) and (height >= 40em) {
-    .krest-timings-panel {
-        right: max(64px, calc(2% + 56px));
-    }
-}
-
 @media (width < 48em) {
-    div.krest-timings-ui:not([hidden]) {
-        position: fixed;
+    .krest-timings-dock {
         inset: auto 0 0;
-        z-index: 5;
-        display: flex;
-        flex-direction: column;
+        width: 100%;
         max-height: 64dvh;
+        gap: 0;
         padding-bottom: env(safe-area-inset-bottom);
     }
     .krest-timings-panel, .krest-timings-comparison {
-        position: static;
-        width: 100%;
         max-height: 55dvh;
-        min-height: 0;
-    }
-    .krest-timings-panel {
-        min-width: 0;
-        max-width: 100%;
     }
     .krest-timings-settings {
         flex-wrap: wrap;
@@ -549,7 +606,6 @@
         }
     }
     .krest-timings-comparison {
-        flex-shrink: 0;
         max-height: 26dvh;
     }
     .krest-timings-tabs {

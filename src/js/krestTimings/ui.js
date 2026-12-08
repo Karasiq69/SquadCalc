@@ -65,30 +65,33 @@ export function createUI(actions) {
     const root = element("div", undefined, "ui");
     root.lang = "ru";
     root.innerHTML = `
-        <section id="krest-timings-panel" class="krest-timings-panel" aria-label="Кресты.Навигатор">
-            <div class="krest-timings-settings">
-                <span data-id="coverage" title="Карта и число матчей"><span data-id="mapName"></span> <small data-id="matchCount"></small></span>
-                <div data-id="pace" role="group" aria-label="Темп движения"></div>
-                <button type="button" data-id="drawer" aria-controls="krest-timings-roster">Список</button>
-                <button type="button" data-id="clear" hidden>Сброс</button>
-                <button type="button" data-id="close" aria-label="Закрыть навигатор">×</button>
-            </div>
-            <p data-id="message" role="status" hidden></p>
-            <div id="krest-timings-roster" class="krest-timings-rosters" data-id="drawerBody">
-                <div class="krest-timings-tabs" data-id="tabs" role="group" aria-label="Выбрать команду"></div>
-                <div data-id="rosters"></div>
-            </div>
-        </section>
+        <div class="krest-timings-dock">
+            <section id="krest-timings-panel" class="krest-timings-panel" aria-label="Кресты.Навигатор">
+                <div class="krest-timings-settings">
+                    <span data-id="coverage" title="Карта и число матчей"><span data-id="mapName">Кресты.Навигатор</span> <small data-id="matchCount"></small></span>
+                    <div data-id="pace" role="group" aria-label="Темп движения"></div>
+                    <button type="button" data-id="drawer" aria-controls="krest-timings-roster">Список</button>
+                    <button type="button" data-id="clear" hidden>Сброс</button>
+                    <button type="button" data-id="close" aria-label="Закрыть навигатор">×</button>
+                </div>
+                <div class="krest-timings-notice" data-id="message" role="status" hidden></div>
+                <p class="krest-timings-hint" data-id="hint" hidden>Перетащите технику с мейна или откройте «Список»</p>
+                <div id="krest-timings-roster" class="krest-timings-rosters" data-id="drawerBody">
+                    <div class="krest-timings-tabs" data-id="tabs" role="group" aria-label="Выбрать команду"></div>
+                    <div data-id="rosters"></div>
+                </div>
+            </section>
+            <section class="krest-timings-comparison" data-id="comparison" aria-label="Сравнение маршрутов" hidden>
+                <div data-id="results"></div>
+                <div class="krest-timings-player"><button type="button" data-id="play">Старт</button>
+                    <button type="button" data-id="stop">Стоп</button>
+                    <div data-id="speed" role="group" aria-label="Скорость воспроизведения"></div>
+                    <div class="krest-timings-seek"><span data-id="progress" aria-hidden="true"></span><input data-id="scrubber" type="range" min="0" step="any" value="0" aria-label="Время воспроизведения"></div><output data-id="timestamp" aria-live="off"></output>
+                </div>
+            </section>
+        </div>
         <div class="krest-timings-banner" data-id="banner" hidden><span data-id="instruction" role="status"></span><button type="button" data-id="cancel">Отмена</button></div>
-        <div class="krest-timings-tooltip" data-id="tooltip" aria-hidden="true" hidden></div>
-        <section class="krest-timings-comparison" data-id="comparison" aria-label="Сравнение маршрутов" hidden>
-            <div data-id="results"></div>
-            <div class="krest-timings-player"><button type="button" data-id="play">Старт</button>
-                <button type="button" data-id="stop">Стоп</button>
-                <div data-id="speed" role="group" aria-label="Скорость воспроизведения"></div>
-                <div class="krest-timings-seek"><span data-id="progress" aria-hidden="true"></span><input data-id="scrubber" type="range" min="0" step="any" value="0" aria-label="Время воспроизведения"></div><output data-id="timestamp" aria-live="off"></output>
-            </div>
-        </section>`;
+        <div class="krest-timings-tooltip" data-id="tooltip" aria-hidden="true" hidden></div>`;
     document.body.append(root);
     const parts = Object.fromEntries(Array.from(root.querySelectorAll("[data-id]"), el => [el.dataset.id, el]));
     const routeButtons = new Map();
@@ -124,9 +127,14 @@ export function createUI(actions) {
     choices("pace", [["typical", "Обычный"], ["fast", "Быстрый"]], "typical", actions.pace);
     choices("tabs", [[1, "Команда 1"], [2, "Команда 2"]], 1, team => { panel.dataset.team = team; });
     panel.dataset.team = 1;
+    let ready = false, hasRoutes = false;
+    function updateHint() {
+        parts.hint.hidden = !ready || hasRoutes || !parts.drawerBody.hidden || !parts.message.hidden;
+    }
     function drawer(open) {
         parts.drawerBody.hidden = !open;
         parts.drawer.setAttribute("aria-expanded", String(open));
+        updateHint();
     }
     parts.drawer.onclick = () => drawer(parts.drawerBody.hidden);
     function show(open) {
@@ -139,15 +147,39 @@ export function createUI(actions) {
     return {
         show,
         suspend(active) { toggle.disabled = active; },
+        ready(enabled) {
+            ready = enabled;
+            parts.pace.hidden = !enabled;
+            parts.drawer.hidden = !enabled;
+            if (!enabled) drawer(false);
+            updateHint();
+        },
         coverage(label, matches) {
-            parts.mapName.textContent = label;
+            parts.mapName.textContent = label || "Кресты.Навигатор";
             parts.matchCount.textContent = typeof matches === "number" ? matches + " " + matchForms[matchPlurals.select(matches)] : matches ?? "";
         },
-        message(text, estimate) {
+        message(text, action) {
             const message = parts.message;
-            message.textContent = text;
-            message.hidden = !text;
-            if (estimate) message.append(button("По прямой", estimate));
+            message.replaceChildren();
+            if (!text) {
+                message.hidden = true;
+                delete message.dataset.tone;
+                updateHint();
+                return;
+            }
+            const opts = typeof text === "string" ? { title: text } : text;
+            message.dataset.tone = opts.tone || "info";
+            const body = element("div", undefined, "notice-body");
+            body.append(element("strong", opts.title));
+            if (opts.detail) body.append(element("span", opts.detail));
+            message.append(body);
+            if (action) {
+                const label = typeof action === "function" ? "По прямой" : action.label;
+                const onClick = typeof action === "function" ? action : action.onClick;
+                message.append(button(label, onClick));
+            }
+            message.hidden = false;
+            updateHint();
         },
         rosters(teams, enabled) {
             parts.rosters.replaceChildren();
@@ -191,11 +223,13 @@ export function createUI(actions) {
         hover(event) {
             tooltip.hidden = !event;
             if (!event) return;
-            tooltip.style.left = Math.max(0, Math.min(window.innerWidth - tooltip.offsetWidth, event.clientX + 16)) + "px";
-            tooltip.style.top = Math.min(window.innerHeight - tooltip.offsetHeight, event.clientY + 18) + "px";
+            tooltip.style.left = Math.max(0, Math.min(window.innerWidth - tooltip.offsetWidth, event.clientX + 22)) + "px";
+            tooltip.style.top = Math.max(0, Math.min(window.innerHeight - tooltip.offsetHeight, event.clientY - 14)) + "px";
         },
         results(routes) {
-            parts.comparison.hidden = parts.clear.hidden = !routes.length;
+            hasRoutes = routes.length > 0;
+            parts.comparison.hidden = parts.clear.hidden = !hasRoutes;
+            updateHint();
             routeButtons.clear();
             parts.results.replaceChildren();
             const fastest = Math.min(...routes.map(r => r.result.travelSec));
@@ -212,7 +246,9 @@ export function createUI(actions) {
                 if (result.isEstimate) identity.append(element("small", "Оценка по прямой"));
                 const delta = Math.round(result.travelSec) - Math.round(fastest);
                 const difference = element("span", delta ? formatDelta(delta) : "Первый", "difference");
-                select.append(identity, driveTime(result, route.variants.length > 1 ? route.active : undefined), difference);
+                const badge = element("span", undefined, "route-icon");
+                badge.append(vehicleIcon(route));
+                select.append(badge, identity, driveTime(result, route.variants.length > 1 ? route.active : undefined), difference);
                 const remove = button("×", () => actions.remove(route));
                 remove.setAttribute("aria-label", "Удалить маршрут " + name);
                 row.append(select, remove);

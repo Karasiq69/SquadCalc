@@ -51,7 +51,7 @@ export function initKrestTimings(app) {
             if (field === "source" && pixelsApart(plan.main, point) <= 25) return;
             add(dragPlan(plan, field, point), field === "source" ? null : plan);
         },
-        promote, select, routeColor
+        promote, select, routeColor, remove
     });
     let open = false, data = null, routes = [], selected = null;
     let pace = "typical", pending = null;
@@ -77,14 +77,16 @@ export function initKrestTimings(app) {
             displayTime();
         },
         seek(value) { cancelFrame(); time = value; displayTime(); },
-        remove(route) {
-            if (selected === route) selected = null;
-            routes = routes.filter(item => item !== route);
-            pending = null;
-            ui.message("");
-            renderRoutes();
-        }
+        remove
     });
+
+    function remove(route) {
+        if (selected === route) selected = null;
+        routes = routes.filter(item => item !== route);
+        pending = null;
+        ui.message("");
+        renderRoutes();
+    }
 
     function displayTime() {
         const playing = frame !== null;
@@ -114,6 +116,7 @@ export function initKrestTimings(app) {
         advanceTime(now);
         if (time >= end) {
             frame = null;
+            time = 0;
             displayTime();
             return;
         }
@@ -192,9 +195,16 @@ export function initKrestTimings(app) {
         const result = solve(plan);
         if (!result.ok) {
             pending = plan;
-            ui.message("Маршрут не найден", () => {
-                if (pending === plan && (!existing || routes.includes(existing))) {
-                    add({ ...plan, allowStraightFallback: true }, existing);
+            ui.message({
+                title: "Маршрут по дорогам не найден",
+                detail: "В реплеях нет пути между этими точками. Можно оценить время по прямой.",
+                tone: "warn"
+            }, {
+                label: "По прямой",
+                onClick() {
+                    if (pending === plan && (!existing || routes.includes(existing))) {
+                        add({ ...plan, allowStraightFallback: true }, existing);
+                    }
                 }
             });
             return;
@@ -227,18 +237,29 @@ export function initKrestTimings(app) {
         ui.message("");
         overlays.cancelDrag();
         let startUe = fromMain ? ue(plan.main) : null;
+        let previewPlan = startUe ? { ...plan, fromMain, startUe } : null;
         function prompt() {
             ui.placement(startUe ? "Выберите финиш" : "Выберите старт");
             overlays.place(plan.main, startUe, plan.team);
         }
         prompt();
         stopPlacement = capturePlacement(map, {
-            cancel, hover: ui.hover, isStationaryClick,
+            cancel, isStationaryClick,
+            hover(event) {
+                ui.hover(event);
+                if (!event || !previewPlan) {
+                    overlays.placePreview(null, null);
+                    return;
+                }
+                const point = map.pointerEventToLatLng(event);
+                overlays.placePreview(map.imageBounds.contains(point) ? previewPlan : null, point);
+            },
             pick(point) {
                 if (app.is3DOpen) { cancel(); return; }
                 if (!startUe) {
                     fromMain = Boolean(plan.main && map.latLngToContainerPoint(point).distanceTo(map.latLngToContainerPoint(plan.main)) <= 20);
                     startUe = ue(fromMain ? plan.main : point);
+                    previewPlan = { ...plan, fromMain, startUe };
                     prompt();
                 } else {
                     cancel(true);
@@ -277,21 +298,57 @@ export function initKrestTimings(app) {
         ui.message("");
         if (!teams.length || !map.activeMap.SDK_data?.minimap) {
             clear();
-            ui.coverage("");
+            ui.ready(false);
+            ui.coverage(map.activeMap?.name || "Кресты.Навигатор");
             overlays.clusters([]);
             ui.rosters([], false);
-            ui.message(teams.length ? "Координаты карты недоступны" : "Сначала выберите слой и фракции");
+            if (!app.LAYER_SELECTOR.val()) {
+                ui.message({
+                    title: "Выберите слой карты",
+                    detail: "Укажите карту и слой в панели справа, чтобы появились мейны и техника.",
+                    tone: "info"
+                });
+            } else if (!teams.length) {
+                ui.message({
+                    title: "Выберите фракции",
+                    detail: "Укажите фракции и подразделения обеих команд в панели справа.",
+                    tone: "info"
+                });
+            } else {
+                ui.message({
+                    title: "Координаты карты недоступны",
+                    detail: "Для этой карты пока нет данных масштаба для расчёта маршрутов.",
+                    tone: "warn"
+                });
+            }
             return;
         }
         if (!data || data.failed) {
-            ui.coverage("Загрузка…");
+            ui.ready(false);
+            ui.coverage(map.activeMap.name, "Загрузка…");
             ui.rosters(teams, false);
             const loaded = await client.load(map.activeMap.name);
             if (!loaded) return;
             data = loaded;
-            if (data.failed) ui.message("Не удалось загрузить реплеи. Откройте навигатор ещё раз.");
+            if (data.failed) {
+                ui.coverage(map.activeMap.name, "Ошибка");
+                ui.message({
+                    title: "Не удалось загрузить реплеи",
+                    detail: "Проверьте соединение и попробуйте ещё раз.",
+                    tone: "error"
+                }, { label: "Повторить", onClick: refresh });
+                return;
+            }
         }
+        ui.ready(true);
         ui.coverage(map.activeMap.name, data.graph ? data.matches : "Нет реплеев");
+        if (!data.graph) {
+            ui.message({
+                title: "Нет реплеев по этой карте",
+                detail: "Дорожный граф ещё не собран — маршруты по дорогам недоступны, только оценка по прямой.",
+                tone: "warn"
+            });
+        }
         overlays.clusters(teams);
         ui.rosters(teams, true);
         recalculate();

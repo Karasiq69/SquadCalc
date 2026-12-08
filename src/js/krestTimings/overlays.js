@@ -55,13 +55,13 @@ export function createOverlays(map, actions) {
     const preview = new LayerGroup().addTo(map);
     const alternatives = new LayerGroup().addTo(map);
     const drawings = new Map();
-    let layouts = [], selected = null, cancelDrag = null;
+    let layouts = [], selected = null, cancelDrag = null, placing = null;
     const project = ue => ueToLatLng(ue, map.activeMap.SDK_data.minimap, map.pixelSize);
 
     function path(group, color, primary, click) {
         const line = new Polyline([], {
-            pane: routePane, color, weight: primary ? 4 : 3, opacity: primary ? 0.95 : 0.36,
-            dashArray: primary ? null : "6 6", interactive: Boolean(click), bubblingPointerEvents: false
+            pane: routePane, color, weight: primary ? 4 : 3, opacity: primary ? 0.8 : 0.72,
+            dashArray: primary ? null : "7 6", interactive: Boolean(click), bubblingPointerEvents: false
         });
         if (click) line.on("add", () => {
             line.getElement().onclick = event => { event.stopPropagation(); click(); };
@@ -133,7 +133,7 @@ export function createOverlays(map, actions) {
     function highlight(plan) {
         for (const [route, { line }] of drawings) {
             const focused = route === plan;
-            line.setStyle({ weight: focused ? 5 : 4, opacity: focused ? 1 : plan ? 0.35 : 0.95 });
+            line.setStyle({ weight: focused ? 5 : 4, opacity: focused ? 0.95 : plan ? 0.35 : 0.8 });
             if (focused) line.bringToFront();
         }
     }
@@ -303,14 +303,22 @@ export function createOverlays(map, actions) {
 
     function drawPlan(plan, handles) {
         const { team, result } = plan;
+        const removeRoute = event => {
+            event.preventDefault();
+            event.stopPropagation();
+            actions.remove(plan);
+        };
         const line = path(routes, plan.color, true, () => actions.select(plan));
+        line.getElement().oncontextmenu = removeRoute;
         line.setLatLngs(result.timedPath.map(project));
         const start = content("start-handle", team, content("start", team, "А"));
         start.style.setProperty("--route", plan.color);
-        start.title = "Перетащите старт маршрута " + plan.name;
+        start.title = "Перетащите старт маршрута " + plan.name + " (ПКМ — удалить)";
+        start.addEventListener("contextmenu", removeRoute);
         const finish = content("finish", team, vehicleIcon(plan), driveTime(result, plan.variants.length > 1 ? plan.active : undefined));
         finish.style.setProperty("--route", plan.color);
-        finish.title = plan.name + ". Нажмите для выбора или перетащите финиш";
+        finish.title = plan.name + ". ЛКМ — выбор, перетаскивание — финиш, ПКМ — удалить";
+        finish.addEventListener("contextmenu", removeRoute);
         activate(finish, plan.name + " " + formatTime(result.travelSec), () => actions.select(plan));
         finish.onpointerenter = () => highlight(plan);
         finish.onpointerleave = () => highlight(null);
@@ -329,8 +337,47 @@ export function createOverlays(map, actions) {
         drawings.set(plan, { layer, image, line, finish, result, arrived: false, animation: null });
     }
 
+    function clearPlacementPreview() {
+        if (!placing) return;
+        if (placing.frame !== null) cancelAnimationFrame(placing.frame);
+        placing = null;
+        preview.clearLayers();
+    }
+
+    function placePreview(plan, point) {
+        if (!plan || !point) {
+            clearPlacementPreview();
+            return;
+        }
+        if (!placing || placing.plan !== plan) {
+            clearPlacementPreview();
+            const color = actions.routeColor(plan);
+            const line = path(preview, color, true);
+            const live = driveTime(null);
+            live.classList.add("is-live");
+            const token = content("token", plan.team, vehicleIcon(plan), live);
+            token.style.setProperty("--route", color);
+            const pin = marker(preview, point, token, 5000);
+            placing = { plan, color, line, pin, live, slots: [], frame: null, point };
+        }
+        placing.point = point;
+        placing.pin.setLatLng(point);
+        if (placing.frame === null) {
+            placing.frame = requestAnimationFrame(() => {
+                if (!placing) return;
+                const current = placing;
+                current.frame = null;
+                const result = actions.preview(current.plan, "endUe", current.point);
+                const variants = result?.routes || [];
+                current.line.setLatLngs(variants.length ? variants[0].timedPath.map(project) : []);
+                drawAlternatives(preview, current.plan, variants, 0, current.color, false, current.slots);
+                current.live.firstChild.textContent = variants.length ? formatTime(variants[0].travelSec) : "Маршрут не найден";
+            });
+        }
+    }
+
     return {
-        clusters: showClusters, select, highlight,
+        clusters: showClusters, select, highlight, placePreview,
         cancelDrag() { cancelDrag?.(); },
         show(plans) {
             for (const drawing of drawings.values()) drawing.animation?.cancel();
@@ -341,6 +388,7 @@ export function createOverlays(map, actions) {
             for (const plan of plans) drawPlan(plan, handles);
         },
         place(main, start, team) {
+            clearPlacementPreview();
             placement.clearLayers();
             if (main) marker(placement, main, content("ring", team));
             if (start) marker(placement, project(start), content("start", team, "А"));
