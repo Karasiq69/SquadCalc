@@ -54,6 +54,7 @@ export function createOverlays(map, actions) {
     const placement = new LayerGroup().addTo(map);
     const preview = new LayerGroup().addTo(map);
     const alternatives = new LayerGroup().addTo(map);
+    const ghost = new LayerGroup().addTo(map);
     const drawings = new Map();
     let layouts = [], selected = null, cancelDrag = null, placing = null;
     const project = ue => ueToLatLng(ue, map.activeMap.SDK_data.minimap, map.pixelSize);
@@ -123,11 +124,34 @@ export function createOverlays(map, actions) {
         }
     }
 
+    function drawGhost(plan) {
+        ghost.clearLayers();
+        const record = plan?.record;
+        if (!record?.path?.length) return;
+        const points = [];
+        for (let i = 0; i < record.path.length; i += 2) {
+            points.push({ x: record.path[i], y: record.path[i + 1] });
+        }
+        if (points.length < 2) return;
+        new Polyline(points.map(project), {
+            pane: routePane, color: "#fbbf24", weight: 2.5, opacity: 0.55,
+            dashArray: "5 5", interactive: false, bubblingPointerEvents: false
+        }).addTo(ghost);
+        const primary = plan.result?.timedPath;
+        const anchor = primary?.length ? divergencePoint(points, primary) : points[Math.floor(points.length * 0.6)];
+        const holder = record.clan ? record.clan + " " + record.driver : record.driver;
+        const badge = document.createElement("span");
+        badge.className = "krest-timings-ghost";
+        badge.textContent = formatTime(record.timeSec) + " " + holder;
+        marker(ghost, project(anchor), badge, 180);
+    }
+
     function select(plan) {
         selected = plan;
         alternatives.clearLayers();
         for (const [route, { finish }] of drawings) finish.setAttribute("aria-pressed", String(route === selected));
         if (selected) drawAlternatives(alternatives, selected, selected.variants, selected.active, selected.color, true);
+        drawGhost(selected);
     }
 
     function highlight(plan) {
@@ -136,6 +160,7 @@ export function createOverlays(map, actions) {
             line.setStyle({ weight: focused ? 5 : 4, opacity: focused ? 0.95 : plan ? 0.35 : 0.8 });
             if (focused) line.bringToFront();
         }
+        drawGhost(plan || selected);
     }
 
     function draggable(layer, plan, field, handle) {
@@ -176,6 +201,7 @@ export function createOverlays(map, actions) {
                     actions.begin();
                     previewLine = path(preview, color, true);
                     alternatives.clearLayers();
+                    ghost.clearLayers();
                     if (drawing) {
                         drawing.line.getElement().style.visibility = "hidden";
                         drawing.layer.getElement().hidden = true;

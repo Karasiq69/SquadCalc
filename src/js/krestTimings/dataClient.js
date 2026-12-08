@@ -46,7 +46,16 @@ export function buildGraph(data) {
     const next = offsets.slice();
     const outgoing = new Int32Array(edges.length / 7);
     for (let i = 0; i < edges.length; i += 7) outgoing[next[edges[i]]++] = i / 7;
-    return { points, cells, cellSize, edges, offsets, outgoing, maxBaselineSpeed, maxWaterDistanceRatio };
+    const records = Array.isArray(data.records)
+        ? data.records.filter(r =>
+            r && Number.isFinite(r.mainX) && Number.isFinite(r.mainY) &&
+            Number.isFinite(r.flagX) && Number.isFinite(r.flagY) &&
+            Number.isFinite(r.timeSec) && r.timeSec > 0 &&
+            typeof r.profile === "string" && typeof r.driver === "string" && r.driver.length > 0 &&
+            (!r.path || (Array.isArray(r.path) && r.path.length >= 4 && r.path.length % 2 === 0))
+        )
+        : [];
+    return { points, cells, cellSize, edges, offsets, outgoing, maxBaselineSpeed, maxWaterDistanceRatio, records };
 }
 
 function validateManifest(data) {
@@ -55,6 +64,16 @@ function validateManifest(data) {
         for (const key of Object.keys(fields)) {
             const value = data.profiles?.[profile]?.[key];
             if (!Number.isFinite(value) || (key.endsWith("Sec") ? value < 0 : value <= 0)) throw new Error("Invalid speed profile");
+        }
+        const scale = data.profiles?.[profile]?.paceScale;
+        if (scale !== undefined && (!Number.isFinite(scale?.fast) || scale.fast <= 0 || !Number.isFinite(scale?.typical) || scale.typical <= 0)) {
+            throw new Error("Invalid pace scale");
+        }
+    }
+    if (data.hulls !== undefined) {
+        if (!data.hulls || typeof data.hulls !== "object") throw new Error("Invalid hull speeds");
+        for (const value of Object.values(data.hulls)) {
+            if (!Number.isFinite(value) || value <= 0) throw new Error("Invalid hull speed");
         }
     }
     return data;
@@ -82,11 +101,12 @@ export function createDataClient(fetchFile = fetch) {
         invalidate() { generation++; },
         async load(mapName) {
             const request = ++generation;
-            let profiles = defaultProfiles, graph = null, matches = 0, failed = false;
+            let profiles = defaultProfiles, hulls = null, graph = null, matches = 0, failed = false;
             try {
                 const manifest = await cached("manifest.json", validateManifest);
                 if (generation !== request) return null;
                 profiles = manifest.profiles;
+                hulls = manifest.hulls || null;
                 const entry = manifest.maps[mapName];
                 if (entry) {
                     if (!/^maps\/[\w-]+\.v1\.json$/.test(entry.file)) throw new Error("Invalid graph file");
@@ -99,7 +119,7 @@ export function createDataClient(fetchFile = fetch) {
             } catch {
                 failed = true;
             }
-            return generation === request ? { profiles, graph, matches, failed } : null;
+            return generation === request ? { profiles, hulls, graph, matches, failed } : null;
         }
     };
 }

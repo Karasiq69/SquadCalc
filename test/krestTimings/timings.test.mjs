@@ -5,12 +5,12 @@ import { euclidDistUe, formatDelta, formatTime, latLngToUe, ueToLatLng } from ".
 import { classifyVehicle } from "../../src/js/krestTimings/vehicleClassifier.js";
 import { buildGraph, createDataClient, defaultProfiles as profiles } from "../../src/js/krestTimings/dataClient.js";
 import { trackMapClicks } from "../../src/js/krestTimings/placement.js";
-import { computeRoute, computeTopRoutes, findNearestNode, interpolatePositionAt } from "../../src/js/krestTimings/router.js";
+import { computeRoute, computeTopRoutes, findNearestNode, interpolatePositionAt, matchRolloutRecord } from "../../src/js/krestTimings/router.js";
 
 const point = (x, y = 0) => ({ x, y });
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-8, actual + " != " + expected);
 const graph = (nodes, edges) => buildGraph({ schemaVersion: 1, cellSize: 50, nodes, edges: edges.flat() });
-const vehicle = (profile, amphibious = false) => ({ profile, amphibious });
+const vehicle = (profile, amphibious = false, hull = null) => ({ profile, amphibious, hull });
 const route = (graph, options = {}) => computeRoute({
     graph, profiles, startUe: point(0), endUe: point(100), vehicleClass: vehicle("wheeled_med"), ...options
 });
@@ -47,12 +47,12 @@ test("formats driving times and signed comparison deltas", () => {
 
 test("classifies the blueprint before the roster name or role", () => {
     for (const [rawType, expected] of [
-        ["BP_MTLB_LOGI_IMF_C", vehicle("tracked", true)], ["BP_Ural_375_Logi_MIL_C", vehicle("wheeled_med")],
-        ["BP_M113A3_Logistics_C", vehicle("tracked")], ["BP_M1151_TOW_C", vehicle("wheeled_fast")],
+        ["BP_MTLB_LOGI_IMF_C", vehicle("tracked", true, "mtlb")], ["BP_Ural_375_Logi_MIL_C", vehicle("wheeled_med", false, "ural")],
+        ["BP_M113A3_Logistics_C", vehicle("tracked", false, "m113")], ["BP_M1151_TOW_C", vehicle("wheeled_fast", false, "m1151")],
         ["BP_CH146_Raven_C", vehicle("heli")], ["BP_RHIB_Logistics_C", vehicle("boat")],
         ["BP_EmplacedBGM71TOW_Tripod_C", vehicle("unsupported")]
     ]) assert.deepEqual(classifyVehicle({ rawType, type: "Logistics", vehType: "Transport" }), expected);
-    assert.deepEqual(classifyVehicle({ rawType: "BP_MTLB_C", isAmphibious: false }), vehicle("tracked"));
+    assert.deepEqual(classifyVehicle({ rawType: "BP_MTLB_C", isAmphibious: false }), vehicle("tracked", false, "mtlb"));
     assert.deepEqual(classifyVehicle({ type: "Unknown", spawnerSize: "Helicopter" }), vehicle("heli"));
     assert.deepEqual(classifyVehicle({ vehType: "Scout" }), vehicle("wheeled_fast"));
     assert.deepEqual(classifyVehicle({}), vehicle("unsupported"));
@@ -75,6 +75,7 @@ test("trucks take observed roads around bike-only shortcuts, respecting directio
     assert.equal(route(map).travelSec, 18);
     assert.equal(route(map, { pace: "fast" }).travelSec, 14);
     near(route(map, { vehicleClass: vehicle("wheeled_fast") }).travelSec, 4 * 16.5 / 22);
+    near(route(map, { vehicleClass: vehicle("wheeled_med", false, "kamaz"), hulls: { kamaz: 24, ural: 20 } }).travelSec, 18 * 16.5 / 24);
     assert.equal(route(map, { startUe: point(100), endUe: point(0) }).reason, "disconnected");
 });
 
@@ -317,4 +318,22 @@ test("reused A* buffers keep previous routes intact across searches and failures
     assert.deepEqual(computeRoute(options), snapshot.routes[0]);
     assert.deepEqual(computeTopRoutes(options), snapshot);
     assert.deepEqual(first, snapshot);
+});
+
+test("matches rollout record only when fromMain, main, 100m flag radius, and vehicle profile align", () => {
+    const built = buildGraph({
+        schemaVersion: 1, cellSize: 50, nodes: [0, 0, 100, 0], edges: [0, 1, 100, 60, 80, 3, 2],
+        records: [
+            { mainX: 0, mainY: 0, flagX: 800, flagY: 0, flag: "Niva Upper", profile: "wheeled_med", timeSec: 98, driver: "Arti_Marti", clan: "[DSHB]", path: [0, 0, 800, 0] },
+            { mainX: 0, mainY: 0, flagX: 900, flagY: 0, flag: "Niva Lower", profile: "wheeled_med", timeSec: 112, driver: "Other", clan: null, path: [0, 0, 900, 0] },
+            { mainX: 0, mainY: 0, flagX: 800, flagY: 0, flag: "Niva Upper", profile: "wheeled_fast", timeSec: 74, driver: "FastGuy", clan: null, path: [0, 0, 800, 0] }
+        ]
+    });
+    const hit = matchRolloutRecord(built.records, { fromMain: true, startUe: point(50), endUe: point(820), vehicleClass: vehicle("wheeled_med") });
+    assert.equal(hit?.driver, "Arti_Marti");
+    assert.equal(hit?.timeSec, 98);
+    assert.equal(matchRolloutRecord(built.records, { fromMain: false, startUe: point(50), endUe: point(820), vehicleClass: vehicle("wheeled_med") }), null);
+    assert.equal(matchRolloutRecord(built.records, { fromMain: true, startUe: point(50), endUe: point(820), vehicleClass: vehicle("tracked") }), null);
+    assert.equal(matchRolloutRecord(built.records, { fromMain: true, startUe: point(500), endUe: point(820), vehicleClass: vehicle("wheeled_med") }), null);
+    assert.equal(matchRolloutRecord(built.records, { fromMain: true, startUe: point(50), endUe: point(1050), vehicleClass: vehicle("wheeled_med") }), null);
 });

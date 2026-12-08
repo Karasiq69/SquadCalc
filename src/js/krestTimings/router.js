@@ -2,6 +2,24 @@ import { euclidDistUe } from "./coords.js";
 
 const MAX_SNAP_DIST = 250;
 const SWIM_SPEED = 4.5;
+const RECORD_MAIN_RADIUS = 250;
+const RECORD_FLAG_RADIUS = 100;
+
+export function matchRolloutRecord(records, { startUe, endUe, vehicleClass, fromMain }) {
+    if (!fromMain || !records?.length || !startUe || !endUe || !vehicleClass?.profile) return null;
+    let best = null, bestDist = Infinity;
+    for (const record of records) {
+        if (record.profile !== vehicleClass.profile) continue;
+        if (euclidDistUe(startUe, { x: record.mainX, y: record.mainY }) > RECORD_MAIN_RADIUS) continue;
+        const flagDist = euclidDistUe(endUe, { x: record.flagX, y: record.flagY });
+        if (flagDist > RECORD_FLAG_RADIUS) continue;
+        if (flagDist < bestDist || (flagDist === bestDist && record.timeSec < best.timeSec)) {
+            best = record;
+            bestDist = flagDist;
+        }
+    }
+    return best;
+}
 
 export function findNearestNode(graph, point, mask) {
     const size = graph.cellSize;
@@ -132,7 +150,7 @@ function findPath(graph, start, end, groundMask, waterSpeed, roadScale, pace, ma
     return null;
 }
 
-function searchRoute({ graph, profiles, vehicleClass, startUe, endUe, pace = "typical", fromMain = false, allowStraightFallback = false }, usage) {
+function searchRoute({ graph, profiles, hulls, vehicleClass, startUe, endUe, pace = "typical", fromMain = false, allowStraightFallback = false }, usage) {
     const { profile, amphibious } = vehicleClass;
     const speeds = profiles[profile];
     if (!speeds) return { ok: false, reason: "unsupported" };
@@ -156,7 +174,9 @@ function searchRoute({ graph, profiles, vehicleClass, startUe, endUe, pace = "ty
         add(endUe, speeds.landingSec, "air");
         return result();
     }
-    const accessSpeed = speeds.offroadSpeed ?? speeds.waterSpeed;
+    const groundMask = profile === "boat" ? 0 : profile === "wheeled_fast" ? 7 : 6;
+    const paceScale = groundMask ? (speeds.paceScale?.[pace] ?? 1) : 1;
+    const accessSpeed = (speeds.offroadSpeed ?? speeds.waterSpeed) / paceScale;
     function unavailable(reason) {
         if (!allowStraightFallback) return { ok: false, reason };
         add(startUe, 0, "estimate");
@@ -164,13 +184,13 @@ function searchRoute({ graph, profiles, vehicleClass, startUe, endUe, pace = "ty
         return result(true);
     }
     if (!graph?.points.length) return unavailable("no_map_data");
-    const groundMask = profile === "boat" ? 0 : profile === "wheeled_fast" ? 7 : 6;
     const waterSpeed = profile === "boat" ? speeds.waterSpeed : amphibious ? SWIM_SPEED : 0;
     const mask = groundMask | (waterSpeed ? 8 : 0);
     const start = findNearestNode(graph, startUe, mask), end = findNearestNode(graph, endUe, mask);
     if (start < 0 || end < 0) return unavailable("unsnappable");
 
-    const roadScale = groundMask ? profiles.wheeled_med.roadSpeed / speeds.roadSpeed : 1;
+    const hullSpeed = groundMask && vehicleClass.hull && hulls?.[vehicleClass.hull] ? hulls[vehicleClass.hull] : speeds.roadSpeed;
+    const roadScale = groundMask ? profiles.wheeled_med.roadSpeed / hullSpeed * paceScale : 1;
     // Quantized replay edges can exceed the profile's nominal cap.
     const bound = Math.max(speeds.maxSpeed, groundMask ? graph.maxBaselineSpeed / roadScale : 0, waterSpeed * graph.maxWaterDistanceRatio);
     const steps = findPath(graph, start, end, groundMask, waterSpeed, roadScale, pace, bound, usage);

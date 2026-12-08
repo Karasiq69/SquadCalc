@@ -244,6 +244,12 @@ export function createUI(actions) {
                 select.title = "Команда " + route.team + " " + route.faction + " " + name + (result.isEstimate ? " (оценка по прямой)" : "");
                 const identity = element("strong", name);
                 if (result.isEstimate) identity.append(element("small", "Оценка по прямой"));
+                if (route.record) {
+                    const holder = route.record.clan ? route.record.clan + " " + route.record.driver : route.record.driver;
+                    const recordEl = element("small", "Рекорд " + formatTime(route.record.timeSec) + " " + holder, "record");
+                    recordEl.title = "Рекорд до " + route.record.flag + " " + formatTime(route.record.timeSec) + " " + holder;
+                    identity.append(recordEl);
+                }
                 const delta = Math.round(result.travelSec) - Math.round(fastest);
                 const difference = element("span", delta ? formatDelta(delta) : "Первый", "difference");
                 const badge = element("span", undefined, "route-icon");

@@ -4,7 +4,7 @@ import { latLngToUe } from "./coords.js";
 import { createDataClient } from "./dataClient.js";
 import { createOverlays } from "./overlays.js";
 import { capturePlacement, trackMapClicks } from "./placement.js";
-import { computeTopRoutes } from "./router.js";
+import { computeTopRoutes, matchRolloutRecord } from "./router.js";
 import { createUI, vehiclePlan } from "./ui.js";
 
 const palettes = [
@@ -137,7 +137,7 @@ export function initKrestTimings(app) {
     }
 
     function solve(plan) {
-        return computeTopRoutes({ ...plan, graph: data.graph, profiles: data.profiles, pace });
+        return computeTopRoutes({ ...plan, graph: data.graph, profiles: data.profiles, hulls: data.hulls, pace });
     }
 
     function routeColor(plan) {
@@ -184,6 +184,7 @@ export function initKrestTimings(app) {
             if (result.ok) {
                 plan.variants = result.routes;
                 plan.active = Math.min(plan.active, plan.variants.length - 1);
+                plan.record = matchRolloutRecord(data.graph?.records, plan);
             }
         }
         time = 0;
@@ -213,6 +214,7 @@ export function initKrestTimings(app) {
         ui.message("");
         const pinned = {
             ...plan, color: routeColor(plan), variants: result.routes, active: 0,
+            record: matchRolloutRecord(data.graph?.records, plan),
             get result() { return this.variants[this.active]; }
         };
         if (existing) {
