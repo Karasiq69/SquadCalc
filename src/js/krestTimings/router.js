@@ -1,30 +1,41 @@
 import { euclidDistUe } from "./coords.js";
 
 const MAX_SNAP_DIST = 250;
+const DIR_SNAP_BIAS = 35;
 const SWIM_SPEED = 4.5;
 const RECORD_MAIN_RADIUS = 250;
 const RECORD_FLAG_RADIUS = 100;
+const MAX_RECORD_ROUTE_RATIO = 1.35;
 
-export function matchRolloutRecord(records, { startUe, endUe, vehicleClass, fromMain }) {
+export function matchRolloutRecord(records, { startUe, endUe, vehicleClass, fromMain }, routeResult = null) {
     if (!fromMain || !records?.length || !startUe || !endUe || !vehicleClass?.profile) return null;
-    let best = null, bestDist = Infinity;
+    const maxTimeSec = routeResult && !routeResult.isEstimate && Number.isFinite(routeResult.travelSec)
+        ? routeResult.travelSec * MAX_RECORD_ROUTE_RATIO
+        : Infinity;
+    const better = (current, record, flagDist) =>
+        !current || record.timeSec < current.record.timeSec || (record.timeSec === current.record.timeSec && flagDist < current.flagDist);
+    let bestExact = null, bestAny = null;
     for (const record of records) {
         if (record.profile !== vehicleClass.profile) continue;
+        if (record.timeSec > maxTimeSec) continue;
         if (euclidDistUe(startUe, { x: record.mainX, y: record.mainY }) > RECORD_MAIN_RADIUS) continue;
         const flagDist = euclidDistUe(endUe, { x: record.flagX, y: record.flagY });
         if (flagDist > RECORD_FLAG_RADIUS) continue;
-        if (flagDist < bestDist || (flagDist === bestDist && record.timeSec < best.timeSec)) {
-            best = record;
-            bestDist = flagDist;
+        if (vehicleClass.hull && record.hull === vehicleClass.hull && better(bestExact, record, flagDist)) {
+            bestExact = { record, flagDist };
+        }
+        if (better(bestAny, record, flagDist)) {
+            bestAny = { record, flagDist };
         }
     }
-    return best;
+    return (bestExact || bestAny)?.record ?? null;
 }
 
-export function findNearestNode(graph, point, mask) {
+export function findNearestNode(graph, point, mask, dirKey = "mask") {
     const size = graph.cellSize;
     const cx = Math.floor(point.x / size), cy = Math.floor(point.y / size);
     let nearest = -1, best = MAX_SNAP_DIST ** 2;
+    let dirNearest = -1, dirBest = MAX_SNAP_DIST ** 2;
     function visit(x, y) {
         const ids = graph.cells.get(x)?.get(y);
         if (!ids) return;
@@ -35,6 +46,10 @@ export function findNearestNode(graph, point, mask) {
             if (d < best || (d === best && (nearest < 0 || id < nearest))) {
                 nearest = id;
                 best = d;
+            }
+            if (dirKey !== "mask" && (node[dirKey] & mask) && (d < dirBest || (d === dirBest && (dirNearest < 0 || id < dirNearest)))) {
+                dirNearest = id;
+                dirBest = d;
             }
         }
     }
@@ -51,7 +66,14 @@ export function findNearestNode(graph, point, mask) {
         }
         const outside = Math.min(point.x - left * size, (right + 1) * size - point.x,
             point.y - top * size, (bottom + 1) * size - point.y);
-        if (outside * outside > best) break;
+        const limit = dirKey !== "mask" && nearest >= 0 && !(graph.points[nearest][dirKey] & mask)
+            ? (Math.sqrt(best) + DIR_SNAP_BIAS) ** 2
+            : best;
+        if (outside * outside > limit) break;
+    }
+    if (dirKey !== "mask" && nearest >= 0 && !(graph.points[nearest][dirKey] & mask) &&
+        dirNearest >= 0 && Math.sqrt(dirBest) <= Math.sqrt(best) + DIR_SNAP_BIAS) {
+        return dirNearest;
     }
     return nearest;
 }
@@ -186,7 +208,7 @@ function searchRoute({ graph, profiles, hulls, vehicleClass, startUe, endUe, pac
     if (!graph?.points.length) return unavailable("no_map_data");
     const waterSpeed = profile === "boat" ? speeds.waterSpeed : amphibious ? SWIM_SPEED : 0;
     const mask = groundMask | (waterSpeed ? 8 : 0);
-    const start = findNearestNode(graph, startUe, mask), end = findNearestNode(graph, endUe, mask);
+    const start = findNearestNode(graph, startUe, mask, "outMask"), end = findNearestNode(graph, endUe, mask, "inMask");
     if (start < 0 || end < 0) return unavailable("unsnappable");
 
     const hullSpeed = groundMask && vehicleClass.hull && hulls?.[vehicleClass.hull] ? hulls[vehicleClass.hull] : speeds.roadSpeed;

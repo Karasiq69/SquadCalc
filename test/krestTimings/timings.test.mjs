@@ -49,7 +49,9 @@ test("classifies the blueprint before the roster name or role", () => {
     for (const [rawType, expected] of [
         ["BP_MTLB_LOGI_IMF_C", vehicle("tracked", true, "mtlb")], ["BP_Ural_375_Logi_MIL_C", vehicle("wheeled_med", false, "ural")],
         ["BP_M113A3_Logistics_C", vehicle("tracked", false, "m113")], ["BP_M1151_TOW_C", vehicle("wheeled_fast", false, "m1151")],
-        ["BP_CH146_Raven_C", vehicle("heli")], ["BP_RHIB_Logistics_C", vehicle("boat")],
+        ["BP_CH146_Raven_C", vehicle("heli")], ["BP_Z8G_C", vehicle("heli")], ["BP_RHIB_Logistics_C", vehicle("boat")],
+        ["BP_RHIB_QJZ89_C", vehicle("boat")], ["BP_CPV_Transport_C", vehicle("wheeled_fast", false, "cpv")],
+        ["BP_CTM131_QJZ89_C", vehicle("wheeled_med", false, "ctm")], ["BP_Quadbike_C", vehicle("wheeled_fast", false, "quad")],
         ["BP_EmplacedBGM71TOW_Tripod_C", vehicle("unsupported")]
     ]) assert.deepEqual(classifyVehicle({ rawType, type: "Logistics", vehType: "Transport" }), expected);
     assert.deepEqual(classifyVehicle({ rawType: "BP_MTLB_C", isAmphibious: false }), vehicle("tracked", false, "mtlb"));
@@ -336,4 +338,12 @@ test("matches rollout record only when fromMain, main, 100m flag radius, and veh
     assert.equal(matchRolloutRecord(built.records, { fromMain: true, startUe: point(50), endUe: point(820), vehicleClass: vehicle("tracked") }), null);
     assert.equal(matchRolloutRecord(built.records, { fromMain: true, startUe: point(500), endUe: point(820), vehicleClass: vehicle("wheeled_med") }), null);
     assert.equal(matchRolloutRecord(built.records, { fromMain: true, startUe: point(50), endUe: point(1050), vehicleClass: vehicle("wheeled_med") }), null);
+    assert.equal(matchRolloutRecord(built.records, { fromMain: true, startUe: point(50), endUe: point(820), vehicleClass: vehicle("wheeled_med") }, { travelSec: 60, isEstimate: false }), null);
+    assert.equal(matchRolloutRecord(built.records, { fromMain: true, startUe: point(50), endUe: point(820), vehicleClass: vehicle("wheeled_med") }, { travelSec: 85, isEstimate: false })?.driver, "Arti_Marti");
+    const multi = [
+        { mainX: 0, mainY: 0, flagX: 800, flagY: 0, flag: "A", profile: "wheeled_fast", hull: "pmv", timeSec: 120, driver: "SlowClose", clan: null },
+        { mainX: 0, mainY: 0, flagX: 840, flagY: 0, flag: "A", profile: "wheeled_fast", hull: "kozak", timeSec: 95, driver: "FastFar", clan: null }
+    ];
+    assert.equal(matchRolloutRecord(multi, { fromMain: true, startUe: point(0), endUe: point(800), vehicleClass: vehicle("wheeled_fast") })?.driver, "FastFar");
+    assert.equal(matchRolloutRecord(multi, { fromMain: true, startUe: point(0), endUe: point(800), vehicleClass: vehicle("wheeled_fast", false, "pmv") })?.driver, "SlowClose");
 });

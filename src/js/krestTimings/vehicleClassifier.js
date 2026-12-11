@@ -1,12 +1,12 @@
 const staticObject = /emplace|tripod|deployable|baseplate|bunker|static|ammocrate|soundspline|^bpzis3|^bp(?:tow|hmg|mortar)|^saviewctrl/;
 const chassis = [
-    ["heli", /heli|mi8|mi17|mi24|uh60|uh1|ah\d|ch146|z8|z9a|sa330|loach|raven|nh90|mrh90/],
-    ["boat", /rhib|boat|cpv|pbx/],
-    ["wheeled_fast", /luwv|luvw|tapv|tigr|matv|hmmwv|humvee|lppv|csk|cobra|technical|simir|brdm|quad|bike|motorcycle|jeep|pmv|bushmaster|caiman|cougar|minsk|m1151|m1097|lmtv|gwagon|kozak|safir|lynxatv/],
-    ["tracked", /mtlb|btrd|btrzd|btrmdm|m113|fv432|aav|bmp|bmd|bradley|warrior|zbd|zsd|sprut|t72|t62|t64|t90|m1a|abrams|leopard|challenger|ztz|m60|fv510|bvp|fv107|fv4034|acv15|bfv|m7a3|m1064|ztd05|^bp2a6/],
+    ["heli", /heli|mi8|mi17|mi24|uh60|uh1|ah\d|ch146|(?<!q[jl])z8(?!\d)|z9a|sa330|loach|raven|nh90|mrh90/],
+    ["boat", /rhib|boat|pbx/],
+    ["wheeled_fast", /luwv|luvw|cpv|tapv|tigr|matv|hmmwv|humvee|lppv|csk|cobra|technical|simir|brdm|quad|bike|motorcycle|jeep|pmv|bushmaster|caiman|cougar|minsk|m1151|m1097|lmtv|gwagon|kozak|safir|lynxatv/],
+    ["tracked", /mtlb|btrd|btrzd|btrmdm|m113|fv432|aav|bmp|bmd|bradley|warrior|zbd|zsd|sprut|t72|t62|t64|t90|m1a|abrams|leopard|challenger|ztz|m60|fv510|bvp|fv107|fv4034|acv15|bfv|m7a3|m1064|ztd05|^(?:bp)?2a6/],
     ["wheeled_med", /ural|kamaz|m939|^(?:bp)?man|msvs|ctm|btr80|btr82|btr4|stryker|lav|coyote|zbl|zsl|pars|m1126|m1128|vab|boxer|truck|logi|kraz|bm21|wz551|m1117|(?:us|caf|wpmc)util/],
 ];
-const amphibiousHull = /btr80|btr82|btr4|btrd|bmp|bmd|mtlb|brdm|aav|zbl|zsl|zbd|zsd|lav|pars|sprut/;
+const amphibiousHull = /btr80|btr82|btr4|btrd|btrzd|bmp|bmd|mtlb|brdm|aav|zbl|zsl|zbd|zsd|ztd05|lav|pars|sprut/;
 const hullFamilies = {
     wheeled_med: [
         ["kamaz", /kamaz/], ["ural", /ural/], ["m939", /m939/], ["man", /^(?:bp)?man|manhx/],
@@ -18,13 +18,13 @@ const hullFamilies = {
     wheeled_fast: [
         ["tigr", /tigr/], ["kozak", /kozak/], ["matv", /matv/], ["brdm", /brdm/],
         ["m1151", /m1151|hmmwv|humvee/], ["tapv", /tapv/], ["lppv", /lppv/],
-        ["pmv", /pmv|bushmaster/], ["luvw", /luvw|luwv/], ["technical", /technical|simir|pickup/],
-        ["minsk", /minsk|bike|motorcycle/], ["quad", /quad/]
+        ["pmv", /pmv|bushmaster/], ["luvw", /luvw|luwv/], ["cpv", /cpv/], ["technical", /technical|simir|pickup/],
+        ["quad", /quad/], ["minsk", /minsk|bike|motorcycle/]
     ],
     tracked: [
-        ["mtlb", /mtlb/], ["btrd", /btrd|btrmdm/], ["m113", /m113/], ["fv432", /fv432/], ["aav", /aav/],
+        ["mtlb", /mtlb/], ["btrd", /btrd|btrzd|btrmdm/], ["m113", /m113/], ["fv432", /fv432/], ["aav", /aav/],
         ["bmp", /bmp/], ["bmd", /bmd/], ["bradley", /bradley|bfv|m7a3/],
-        ["warrior", /warrior|fv510/], ["zbd", /zbd|zsd/],
+        ["warrior", /warrior|fv510/], ["zbd", /zbd|zsd|ztd05/],
         ["t72", /t72/], ["t90", /t90/], ["t62", /t62/],
         ["abrams", /abrams|m1a/], ["leopard", /leopard|^(?:bp)?2a6/], ["challenger", /challenger|fv4034/], ["ztz", /ztz/]
     ]

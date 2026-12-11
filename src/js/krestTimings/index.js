@@ -184,7 +184,7 @@ export function initKrestTimings(app) {
             if (result.ok) {
                 plan.variants = result.routes;
                 plan.active = Math.min(plan.active, plan.variants.length - 1);
-                plan.record = matchRolloutRecord(data.graph?.records, plan);
+                plan.record = matchRolloutRecord(data.graph?.records, plan, result.routes[0]);
             }
         }
         time = 0;
@@ -214,7 +214,7 @@ export function initKrestTimings(app) {
         ui.message("");
         const pinned = {
             ...plan, color: routeColor(plan), variants: result.routes, active: 0,
-            record: matchRolloutRecord(data.graph?.records, plan),
+            record: matchRolloutRecord(data.graph?.records, plan, result.routes[0]),
             get result() { return this.variants[this.active]; }
         };
         if (existing) {

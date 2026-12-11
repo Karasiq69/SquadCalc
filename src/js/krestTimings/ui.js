@@ -246,8 +246,9 @@ export function createUI(actions) {
                 if (result.isEstimate) identity.append(element("small", "Оценка по прямой"));
                 if (route.record) {
                     const holder = route.record.clan ? route.record.clan + " " + route.record.driver : route.record.driver;
-                    const recordEl = element("small", "Рекорд " + formatTime(route.record.timeSec) + " " + holder, "record");
-                    recordEl.title = "Рекорд до " + route.record.flag + " " + formatTime(route.record.timeSec) + " " + holder;
+                    const hullNote = route.record.hull && route.record.hull !== route.vehicleClass?.hull ? " (" + route.record.hull + ")" : "";
+                    const recordEl = element("small", "Рекорд " + formatTime(route.record.timeSec) + " " + holder + hullNote, "record");
+                    recordEl.title = "Рекорд до " + route.record.flag + " " + formatTime(route.record.timeSec) + " " + holder + hullNote;
                     identity.append(recordEl);
                 }
                 const delta = Math.round(result.travelSec) - Math.round(fastest);

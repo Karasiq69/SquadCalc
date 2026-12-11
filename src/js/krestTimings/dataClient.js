@@ -24,7 +24,7 @@ export function buildGraph(data) {
         const column = cells.get(col);
         if (!column.has(row)) column.set(row, []);
         column.get(row).push(points.length);
-        points.push({ x, y, mask: 0 });
+        points.push({ x, y, mask: 0, outMask: 0, inMask: 0 });
     }
 
     const offsets = new Int32Array(points.length + 1);
@@ -37,7 +37,9 @@ export function buildGraph(data) {
             !Number.isInteger(mask) || mask < 1 || mask > 15) throw new Error("Invalid edge");
         offsets[u + 1]++;
         points[u].mask |= mask;
+        points[u].outMask |= mask;
         points[v].mask |= mask;
+        points[v].inMask |= mask;
         const displacement = euclidDistUe(points[u], points[v]);
         if (mask & 7) maxBaselineSpeed = Math.max(maxBaselineSpeed, displacement * 10 / Math.min(fast, typical));
         if (mask & 8) maxWaterDistanceRatio = Math.max(maxWaterDistanceRatio, displacement / dist);
