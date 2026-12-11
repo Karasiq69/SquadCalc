@@ -118,6 +118,7 @@ class Frontier {
 
 const searches = new WeakMap();
 const penalties = [1, 2.4, 4.5];
+const corridorPenalties = [1, 1.5, 2.1];
 
 function workspace(graph) {
     if (!searches.has(graph)) {
@@ -133,7 +134,7 @@ function workspace(graph) {
     return searches.get(graph);
 }
 
-function findPath(graph, start, end, groundMask, waterSpeed, roadScale, pace, maxSpeed, usage) {
+function findPath(graph, start, end, groundMask, waterSpeed, roadScale, pace, maxSpeed, usage, scaleTable = penalties) {
     const { costs, closed, parentNode, parentEdge, frontier } = workspace(graph);
     const { points, edges, offsets, outgoing } = graph;
     const target = points[end];
@@ -160,7 +161,7 @@ function findPath(graph, start, end, groundMask, waterSpeed, roadScale, pace, ma
             const road = mask & groundMask;
             if (!road && !(waterSpeed && (mask & 8))) continue;
             const seconds = road ? edges[base + timeOffset] / 10 * roadScale : edges[base + 2] / waterSpeed;
-            const next = cost + (usage ? seconds * penalties[usage[edge]] : seconds);
+            const next = cost + (usage ? seconds * scaleTable[usage[edge]] : seconds);
             if (next >= costs[v]) continue;
             costs[v] = next;
             parentNode[v] = id;
@@ -172,7 +173,7 @@ function findPath(graph, start, end, groundMask, waterSpeed, roadScale, pace, ma
     return null;
 }
 
-function searchRoute({ graph, profiles, hulls, vehicleClass, startUe, endUe, pace = "typical", fromMain = false, allowStraightFallback = false }, usage) {
+function searchRoute({ graph, profiles, hulls, vehicleClass, startUe, endUe, pace = "typical", fromMain = false, allowStraightFallback = false }, usage, scaleTable) {
     const { profile, amphibious } = vehicleClass;
     const speeds = profiles[profile];
     if (!speeds) return { ok: false, reason: "unsupported" };
@@ -215,7 +216,7 @@ function searchRoute({ graph, profiles, hulls, vehicleClass, startUe, endUe, pac
     const roadScale = groundMask ? profiles.wheeled_med.roadSpeed / hullSpeed * paceScale : 1;
     // Quantized replay edges can exceed the profile's nominal cap.
     const bound = Math.max(speeds.maxSpeed, groundMask ? graph.maxBaselineSpeed / roadScale : 0, waterSpeed * graph.maxWaterDistanceRatio);
-    const steps = findPath(graph, start, end, groundMask, waterSpeed, roadScale, pace, bound, usage);
+    const steps = findPath(graph, start, end, groundMask, waterSpeed, roadScale, pace, bound, usage, scaleTable);
     if (!steps) return unavailable("disconnected");
     add(startUe, 0, "access");
     const entry = graph.points[start];
@@ -243,21 +244,51 @@ function interiorOverlap(a, b) {
     return union ? shared / union : 1;
 }
 
+function penalizeCorridor(graph, edgeIndices, usage, radius) {
+    const ring = Math.floor(radius / graph.cellSize);
+    if (ring <= 0) {
+        for (const edge of edgeIndices) usage[edge]++;
+        return;
+    }
+    const { points, edges, offsets, outgoing, cells, cellSize } = graph;
+    const seen = new Set();
+    for (const edge of edgeIndices) {
+        const node = points[edges[edge * 7]];
+        const cx = Math.floor(node.x / cellSize), cy = Math.floor(node.y / cellSize);
+        for (let dx = -ring; dx <= ring; dx++) {
+            for (let dy = -ring; dy <= ring; dy++) {
+                if (dx * dx + dy * dy > ring * ring) continue;
+                const x = cx + dx, y = cy + dy;
+                const key = (x + 10000) * 20000 + (y + 10000);
+                if (seen.has(key)) continue;
+                seen.add(key);
+                const ids = cells.get(x)?.get(y);
+                if (!ids) continue;
+                for (const id of ids) {
+                    for (let i = offsets[id]; i < offsets[id + 1]; i++) usage[outgoing[i]]++;
+                }
+            }
+        }
+    }
+}
+
 export function computeTopRoutes(options, maxRoutes = 3) {
     const primary = computeRoute(options);
     if (!primary.ok) return primary;
 
     const routes = [primary], interiors = [];
     if (!primary.edgeIndices.length || maxRoutes <= 1) return { ok: true, routes };
-    const margin = Math.max(2, Math.round(100 / options.graph.cellSize));
+    const corridor = primary.distanceM >= 800 ? Math.min(80, primary.distanceM * 0.04) : 0;
+    const margin = Math.max(2, Math.round((100 + corridor * 0.5) / options.graph.cellSize));
     if (primary.edgeIndices.length <= 2 * margin) return { ok: true, routes };
     const usage = workspace(options.graph).usage;
     usage.fill(0);
+    const scaleTable = corridor > 0 ? corridorPenalties : penalties;
     let interior = new Set(primary.edgeIndices.slice(margin, -margin));
     while (interior.size && routes.length < Math.min(3, maxRoutes)) {
         interiors.push(interior);
-        for (const edge of interior) usage[edge]++;
-        const candidate = searchRoute(options, usage);
+        penalizeCorridor(options.graph, interior, usage, corridor);
+        const candidate = searchRoute(options, usage, scaleTable);
         if (!candidate.ok || candidate.travelSec > primary.travelSec * 1.65) break;
         interior = new Set(candidate.edgeIndices.slice(margin, -margin));
         if (interiors.some(previous => interiorOverlap(previous, interior) >= 0.72)) break;
