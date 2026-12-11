@@ -15,19 +15,19 @@ const palettes = [
 function selectedTeams(app) {
     const { layer } = app.minimap;
     const factions = layer?.factions;
-    if (!app.LAYER_SELECTOR.val() || !factions?.factionData?.units) return [];
+    if (!app.LAYER_SELECTOR.value || !factions?.factionData?.units) return [];
     const teams = [];
     for (const team of [1, 2]) {
-        const faction = factions["FACTION" + team + "_SELECTOR"].val();
+        const faction = factions["FACTION" + team + "_SELECTOR"].value;
         if (!faction) return [];
-        const selected = factions["UNIT" + team + "_SELECTOR"].val();
+        const selected = factions["UNIT" + team + "_SELECTOR"].value;
         const unit = factions.factionData.units["team" + team + "Units"]?.find(u => u.unitObjectName === selected);
         if (!unit) return [];
         const point = layer.mains.find(m => m.objectName.toLowerCase().includes("team" + team))?.latlng;
         const main = Array.isArray(point) ? { lat: point[0], lng: point[1] } : point;
         const vehicles = (unit.vehicles || []).filter(v => v.spawnerSize !== "Boat" || factions.factionData["team" + team + "boats"] !== false);
         const flag = flagUrl(layer.modFolder, faction);
-        const label = factions["FACTION" + team + "_SELECTOR"].find("option:selected").text().trim();
+        const label = factions["FACTION" + team + "_SELECTOR"].selectedOptions[0]?.textContent?.trim() || "";
         const side = { team, main, faction: label || faction, flag };
         teams.push({ ...side, vehicles: vehicles.map(vehicle => vehiclePlan(vehicle, side)) });
     }
@@ -304,7 +304,7 @@ export function initKrestTimings(app) {
             ui.coverage(map.activeMap?.name || "Кресты.Навигатор");
             overlays.clusters([]);
             ui.rosters([], false);
-            if (!app.LAYER_SELECTOR.val()) {
+            if (!app.LAYER_SELECTOR.value) {
                 ui.message({
                     title: "Выберите слой карты",
                     detail: "Укажите карту и слой в панели справа, чтобы появились мейны и техника.",
@@ -366,8 +366,10 @@ export function initKrestTimings(app) {
         clear();
         if (open) refreshTimer = setTimeout(refresh, 0);
     }
-    $(document).on("change.krestTimings", ".dropbtn, .dropbtn5, .dropbtn8, .dropbtn9, .dropbtn10, .dropbtn11", changed);
-    $(document).on("layer:loaded.krestTimings", changed);
+    document.querySelectorAll(".dropbtn, .dropbtn5, .dropbtn8, .dropbtn9, .dropbtn10, .dropbtn11").forEach(el => {
+        el.addEventListener("change", changed);
+    });
+    document.addEventListener("layer:loaded", changed);
     map.getContainer().addEventListener("click", event => {
         if (!open || stopPlacement) return;
         if (event.target.closest(".krest-timings-pane")) {
