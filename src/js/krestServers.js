@@ -22,7 +22,10 @@ export async function openKrestServer(serverId) {
         }
 
         // Leave server-browser sync mode, otherwise it switches the layer back on its next tick
-        if (App.SERVER_SELECTOR.val()) App.SERVER_SELECTOR.val("").trigger("change");
+        if (App.SERVER_SELECTOR.value) {
+            App.serverSelect.setChoiceByValue("");
+            App.SERVER_SELECTOR.dispatchEvent(new Event("change"));
+        }
 
         const browser = App.squadServersBrowser ?? new SquadServersBrowser();
         browser.switchLayer(serverName, mapName, currentLayer, factionOf(teamOne), factionOf(teamTwo), teamOne, teamTwo);

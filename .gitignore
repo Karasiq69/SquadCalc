@@ -12,5 +12,6 @@ maintenance.enable
 /.fastRequest
 .worktrees/
 .claude/
+CLAUDE.local.md
 .agents/
 skills-lock.json
