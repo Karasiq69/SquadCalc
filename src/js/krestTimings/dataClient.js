@@ -85,9 +85,9 @@ export function createDataClient(fetchFile = fetch) {
     const cache = new Map();
     let generation = 0;
 
-    function cached(file, parse) {
+    function cached(file, parse, init) {
         if (!cache.has(file)) {
-            const request = fetchFile("/krest-timings/" + file).then(response => {
+            const request = (init ? fetchFile("/krest-timings/" + file, init) : fetchFile("/krest-timings/" + file)).then(response => {
                 if (!response.ok) throw new Error("Timings data unavailable");
                 return response.json();
             }).then(parse).catch(error => {
@@ -105,14 +105,17 @@ export function createDataClient(fetchFile = fetch) {
             const request = ++generation;
             let profiles = defaultProfiles, hulls = null, graph = null, matches = 0, failed = false;
             try {
-                const manifest = await cached("manifest.json", validateManifest);
+                const manifest = await cached("manifest.json", validateManifest, { cache: "no-cache" });
                 if (generation !== request) return null;
                 profiles = manifest.profiles;
                 hulls = manifest.hulls || null;
                 const entry = manifest.maps[mapName];
                 if (entry) {
                     if (!/^maps\/[\w-]+\.v1\.json$/.test(entry.file)) throw new Error("Invalid graph file");
-                    graph = await cached(entry.file, data => {
+                    const version = typeof manifest.generatedAt === "string" && manifest.generatedAt
+                        ? "?v=" + encodeURIComponent(manifest.generatedAt)
+                        : "";
+                    graph = await cached(entry.file + version, data => {
                         if (data.map !== mapName) throw new Error("Incorrect timings map");
                         return buildGraph(data);
                     });

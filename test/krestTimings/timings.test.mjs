@@ -145,6 +145,30 @@ test("rapid map switches discard stale responses, share parsed graphs and retry 
     assert.equal(ready.graph, (await client.load("B")).graph);
 });
 
+test("manifest uses no-cache and map graph requests append generatedAt version", async () => {
+    const calls = [];
+    const manifest = {
+        schemaVersion: 1,
+        generatedAt: "2026-12-12T18:53:56.243Z",
+        baselineProfile: "wheeled_med",
+        profiles,
+        maps: { OskilRiver: { file: "maps/OskilRiver.v1.json", matches: 33 } }
+    };
+    const raw = { schemaVersion: 1, map: "OskilRiver", cellSize: 20, nodes: [], edges: [] };
+    const client = createDataClient(async (url, init) => {
+        calls.push({ url, init });
+        return { ok: true, json: async () => (url.endsWith("manifest.json") ? manifest : raw) };
+    });
+    const res = await client.load("OskilRiver");
+    assert.equal(res.failed, false);
+    assert.equal(res.matches, 33);
+    assert.deepEqual(calls[0], { url: "/krest-timings/manifest.json", init: { cache: "no-cache" } });
+    assert.deepEqual(calls[1], {
+        url: "/krest-timings/maps/OskilRiver.v1.json?v=2026-12-12T18%3A53%3A56.243Z",
+        init: undefined
+    });
+});
+
 function corridors(branchTimes, sharedInterior = 0) {
     const nodes = [0, 0], edges = [];
     function next(x, y = 0) {
